@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>Student Marksheet</title>
+    <script src="https://ajax.googleapis.com/ajax/libs/angularjs/1.8.2/angular.min.js"></script>
+</head>
+
+<body ng-app="StudentApp" ng-controller="StudentController">
+
+
+    <center>
+        <h2>Student Marksheet Form</h2>
+
+        <p>Student ID: <input type="text" ng-model="student.ID" /></p>
+        <p>Student Name: <input type="text" ng-model="student.Name" /></p>
+        <p>Course: <input type="text" ng-model="student.Course" /></p>
+
+        <h3>Enter Subject Marks</h3>
+        <div ng-repeat="sub in student.Subjects">
+            {{sub.Title}}: <input type="number" ng-model="sub.Marks" />
+        </div>
+
+        <p>
+            <button ng-click="save()">Save and Display</button>
+        </p>
+
+        <div ng-if="student.isDisplay">
+            <table border="1" align="center">
+                <thead>
+                    <tr>
+                        <th>Subject</th>
+                        <th>Marks</th>
+                        <th>Grade</th>
+                        <th>Performance</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr ng-repeat="subject in student.Subjects">
+                        <td>{{subject.Title}}</td>
+                        <td>{{subject.Marks}}</td>
+                        <td>{{subject.Grade}}</td>
+                        <td>{{subject.Performance}}</td>
+                    </tr>
+                    <tr ng-if="student.Backlog != 0">
+                        <td></td>
+                        <td>
+                            Total: NA <br>
+                            Percentage: NA
+                        </td>
+                        <td colspan="2">
+                            # of Backlog: {{student.Backlog}} <br>
+                            Backlog Subjects:
+                            <ul>
+                                <li ng-repeat="BackSubject in student.BacklogList">{{BackSubject}}</li>
+                            </ul>
+                        </td>
+                    </tr>
+                    <tr ng-if="student.Backlog == 0">
+                        <td colspan="2">Total: {{student.Total}}</td>
+                        <td colspan="2">Percentage: {{student.Percentage}}%</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </center>
+
+    <script>
+        angular.module("StudentApp", [])
+            .controller("StudentController", function ($scope, $http) {
+                $scope.student = {
+                    ID: "",
+                    Name: "",
+                    Course: "",
+                    Subjects: [
+                        { Title: "ML", Marks: 0, Grade: "", Performance: "" },
+                        { Title: "AMAW", Marks: 0, Grade: "", Performance: "" },
+                        { Title: "FSWD", Marks: 0, Grade: "", Performance: "" },
+                        { Title: "WDOS", Marks: 0, Grade: "", Performance: "" }
+                    ],
+                    Total: 0,
+                    Percentage: 0,
+                    Backlog: 0,
+                    BacklogList: [],
+                    isDisplay: false
+                };
+                $scope.save = function () {
+                    calculateGrade($scope.student.Subjects);
+                    let total = 0;
+                    $scope.student.Subjects.forEach(sub => {
+                        total += (sub.Marks || 0);
+                    });
+                    $scope.student.Total = total;
+                    $scope.student.Percentage = total / $scope.student.Subjects.length;
+                    $scope.student.BacklogList = $scope.student.Subjects
+                        .filter(sub => sub.Grade == "FF")
+                        .map(sub => sub.Title);
+                    $scope.student.Backlog = $scope.student.BacklogList.length;
+                    $scope.student.isDisplay = true;
+                    $http.post('http://localhost:3000/api/save-marks', $scope.student)
+                        .then(function (response) {
+                            alert("Success: Marks saved to TaskDB > Tasks!");
+                            console.log(response.data);
+                        }, function (error) {
+                            alert("Error: Make sure Node.js server is running on port 3000!");
+                            console.error(error);
+                        });
+                };
+                function calculateGrade(subjects) {
+                    const grades = [
+                        { min: 80, grade: "AA", performance: "Excellent" },
+                        { min: 75, grade: "AB", performance: "Excellent" },
+                        { min: 70, grade: "BB", performance: "Good" },
+                        { min: 65, grade: "BC", performance: "Good" },
+                        { min: 60, grade: "CC", performance: "Average" },
+                        { min: 55, grade: "CD", performance: "Average" },
+                        { min: 50, grade: "DD", performance: "Needs Improvement" },
+                        { min: 0, grade: "FF", performance: "Bad" }
+                    ];
+                    subjects.forEach(sub => {
+                        const mark = sub.Marks || 0;
+                        const result = grades.find(g => mark >= g.min);
+                        if (result) {
+                            sub.Grade = result.grade;
+                            sub.Performance = result.performance;
+                        }
+                    });
+                }
+            });
+    </script>
+</body>
+
+</html>
